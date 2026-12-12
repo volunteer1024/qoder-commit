@@ -4,11 +4,28 @@
 
 ## 安装和使用
 
-1. 从 [GitHub Releases](https://github.com/volunteer1024/qoder-commit/releases) 下载 `qoder-commit-0.5.0.vsix`。在编辑器扩展面板选择 **Install from VSIX…** 安装。
+1. 从 [GitHub Releases](https://github.com/volunteer1024/qoder-commit/releases) 下载 `qoder-commit-0.6.0.vsix`。在编辑器扩展面板选择 **Install from VSIX…** 安装。
 2. 在运行 Git 的机器上安装并登录 Qoder CLI（`qoder` 或 `qodercli`），也可以使用已登录的 `cursor-agent`。在设置中切换 provider 或指定可执行文件的绝对路径。
 3. 打开 Git 仓库并点击源代码管理面板标题右侧的 ✨，或者运行命令 **Generate Commit Message (Qoder Commit)**。检查生成的 `feat: 添加搜索筛选` 一类结果，再提交。
 
 已暂存时只采集暂存改动。待提交内容包括文件名和受长度限制的 diff，会作为提示词交给所选 CLI。使用远程工作区时，Git 和 CLI 由远程扩展宿主执行。
+
+## 提交类型
+
+扩展会按主要改动选择前缀，生成形如 `type: 中文描述` 的提交信息。
+
+| 类型 | 适用改动 | 示例 |
+| --- | --- | --- |
+| `feat` | 新增功能 | `feat: 添加多关键词搜索` |
+| `fix` | 修复错误 | `fix: 修复提交信息回填失败` |
+| `docs` | 修改文档 | `docs: 补充安装说明` |
+| `chore` | 日常维护 | `chore: 更新编辑器配置` |
+| `refactor` | 调整内部结构，保持现有行为 | `refactor: 拆分 Git 变更采集逻辑` |
+| `test` | 新增或修改测试 | `test: 补充暂存区隔离测试` |
+| `perf` | 优化性能 | `perf: 缩短提交信息生成耗时` |
+| `ci` | 更新持续集成或发布流水线 | `ci: 增加自动化测试步骤` |
+| `build` | 修改构建、打包或构建依赖 | `build: 调整 VSIX 打包配置` |
+| `revert` | 回退之前的改动 | `revert: 回退搜索缓存改动` |
 
 ## 设置
 

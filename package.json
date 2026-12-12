@@ -1,0 +1,110 @@
+{
+  "name": "ai-commit-cli",
+  "displayName": "Qoder Commit",
+  "description": "Generate Chinese Git commit messages using a local Qoder or Cursor Agent CLI.",
+  "version": "0.5.0",
+  "publisher": "ai-commit-cli",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/volunteer1024/qoder-commit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/volunteer1024/qoder-commit/issues"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["SCM Providers"],
+  "keywords": ["git", "commit", "qoder", "cursor"],
+  "main": "./dist/extension.js",
+  "extensionKind": ["workspace"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "The extension reads Git changes and runs a configured CLI for trusted workspaces."
+    },
+    "virtualWorkspaces": false
+  },
+  "activationEvents": ["onStartupFinished", "onCommand:aiCommitCli.generate"],
+  "contributes": {
+    "commands": [
+      {
+        "command": "aiCommitCli.generate",
+        "title": "Generate Commit Message (Qoder Commit)",
+        "icon": "$(sparkle)"
+      }
+    ],
+    "menus": {
+      "scm/title": [
+        {
+          "command": "aiCommitCli.generate",
+          "when": "scmProvider == git",
+          "group": "navigation@-100"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Qoder Commit",
+      "properties": {
+        "aiCommitCli.provider": {
+          "type": "string",
+          "enum": ["qodercli", "cursor-agent"],
+          "default": "qodercli",
+          "scope": "machine",
+          "description": "Signed-in CLI used to generate commit messages."
+        },
+        "aiCommitCli.model": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Model identifier. Leave empty to use the selected provider's default."
+        },
+        "aiCommitCli.keepWarm": {
+          "type": "boolean",
+          "default": true,
+          "scope": "machine",
+          "description": "Keep one Qoder process ready across editor windows."
+        },
+        "aiCommitCli.qoderCliPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Absolute path to qodercli or qoder. Leave empty to detect the executable."
+        },
+        "aiCommitCli.cursorAgentPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Absolute path to cursor-agent. Leave empty to detect the executable."
+        },
+        "aiCommitCli.maxDiffChars": {
+          "type": "number",
+          "default": 3500,
+          "minimum": 1000,
+          "maximum": 100000,
+          "scope": "machine",
+          "description": "Maximum number of characters to collect from the Git diff."
+        },
+        "aiCommitCli.timeoutSeconds": {
+          "type": "number",
+          "default": 30,
+          "minimum": 10,
+          "maximum": 180,
+          "scope": "machine",
+          "description": "Maximum time in seconds to wait for the CLI, including queue time."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p tsconfig.json",
+    "test": "npm run compile && node --test --test-concurrency=1 test/*.test.mjs",
+    "package": "npm run compile && npx --yes @vscode/vsce@4.1.1 package --no-dependencies --allow-missing-repository --out qoder-commit-0.5.0.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "18.19.130",
+    "@types/vscode": "1.85.0",
+    "typescript": "5.9.3"
+  }
+}

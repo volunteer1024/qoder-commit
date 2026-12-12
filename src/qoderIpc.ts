@@ -6,7 +6,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
-import { QoderWorkerManager, type QoderTarget } from './qoderWorker';
+import { QoderWorkerManager, sameTarget, type QoderTarget } from './qoderWorker';
 
 type State = ReturnType<QoderWorkerManager['getState']>;
 type GenerateOptions = Parameters<QoderWorkerManager['generate']>[2];
@@ -38,6 +38,8 @@ const MAX_FRAME_CHARS = 1024 * 1024;
 const MAX_REQUEST_TIME = 180_000;
 const CONNECT_DEADLINE = 4_000;
 const WORKER_ENV = 'AI_COMMIT_CLI_WORKER_IDENTITY';
+// v2 workers use the per-request rules instead of the original fixed Chinese system prompt.
+const IPC_VERSION = 'v2';
 const execFileAsync = promisify(execFile);
 
 class ConnectionLostError extends Error {}
@@ -50,7 +52,7 @@ class RequestCanceledError extends Error {
 
 export function resolveIpcPaths() {
   const uid = process.getuid?.();
-  const name = `aic-qoder-${uid ?? 'user'}-v1`;
+  const name = `aic-qoder-${uid ?? 'user'}-${IPC_VERSION}`;
   const override = process.env.AI_COMMIT_CLI_IPC_DIR;
   let dir = path.resolve(override || path.join(os.tmpdir(), name));
   if (process.platform !== 'win32' && Buffer.byteLength(path.join(dir, 's.sock')) > 96) {
@@ -65,7 +67,7 @@ export function resolveIpcPaths() {
   }
   const pipeHash = createHash('sha256').update(fs.realpathSync(dir)).digest('hex');
   return {
-    socket: process.platform === 'win32' ? `\\\\.\\pipe\\aic-qoder-${pipeHash}-v1` : path.join(dir, 's.sock'),
+    socket: process.platform === 'win32' ? `\\\\.\\pipe\\aic-qoder-${pipeHash}-${IPC_VERSION}` : path.join(dir, 's.sock'),
     lock: path.join(dir, 'leader.lock'),
     eviction: path.join(dir, 'leader.evict'),
     worker: path.join(dir, 'worker.json'),
@@ -77,11 +79,8 @@ type IpcPaths = ReturnType<typeof resolveIpcPaths>;
 function isTarget(value: unknown): value is QoderTarget {
   return typeof value === 'object' && value !== null
     && 'executable' in value && typeof value.executable === 'string' && value.executable.length > 0
-    && 'model' in value && typeof value.model === 'string';
-}
-
-function sameTarget(left?: QoderTarget, right?: QoderTarget): boolean {
-  return left?.executable === right?.executable && left?.model === right?.model;
+    && 'model' in value && typeof value.model === 'string'
+    && (!('useProviderOutputLimit' in value) || value.useProviderOutputLimit === true);
 }
 
 function isWorkerState(value: unknown): value is State {

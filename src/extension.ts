@@ -4,6 +4,7 @@ import { getGitChanges } from './git';
 import { buildCommitPrompt, cleanCommitMessage, COMMIT_SYSTEM_PROMPT } from './prompt';
 import { SharedQoderWorkerClient } from './qoderIpc';
 import { type QoderTarget } from './qoderWorker';
+import { CommitRulesEditor } from './rulesEditor';
 import { execCommand, findExecutable, getEmptyCwd, releaseEmptyCwd, sliceUtf16Safe } from './process';
 
 const ID = 'aiCommitCli';
@@ -54,11 +55,13 @@ function settings() {
   const provider = config.get<string>('provider', 'qodercli') === 'cursor-agent' ? 'cursor-agent' : 'qodercli';
   const qoder = provider === 'qodercli';
   const pathSetting = qoder ? 'qoderCliPath' : 'cursorAgentPath';
+  const commitRules = config.get('commitRules');
   return {
     provider,
     pathSetting,
     model: config.get('model', '').trim() || (qoder ? DEFAULT_QODER_MODEL : DEFAULT_CURSOR_MODEL),
     executablePath: config.get(pathSetting, '').trim(),
+    commitRules: typeof commitRules === 'string' && commitRules.trim() ? commitRules : '',
     keepWarm: qoder && config.get('keepWarm', true),
     maxDiffChars: Math.trunc(Math.min(100_000, Math.max(1_000, config.get('maxDiffChars', 3_500)))),
     timeoutMs: Math.trunc(Math.min(180, Math.max(10, config.get('timeoutSeconds', 30))) * 1000),
@@ -68,7 +71,11 @@ function settings() {
 function getTarget(config: ReturnType<typeof settings>): QoderTarget | undefined {
   const names = config.provider === 'qodercli' ? ['qodercli', 'qoder'] : ['cursor-agent'];
   const executable = findExecutable(names, config.executablePath);
-  return executable ? { executable, model: config.model } : undefined;
+  return executable ? {
+    executable,
+    model: config.model,
+    ...(config.commitRules && config.provider === 'qodercli' ? { useProviderOutputLimit: true } : {}),
+  } : undefined;
 }
 
 function getRepoChangeSignature(repo: GitRepository): string {
@@ -142,6 +149,7 @@ let shutdown: (() => Promise<void>) | undefined;
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   const shared = new SharedQoderWorkerClient();
+  const rulesEditor = new CommitRulesEditor();
   const output = vscode.window.createOutputChannel(DISPLAY_NAME);
   const inFlightRepos = new Set<string>();
   const activeCommands = new Set<AbortController>();
@@ -230,7 +238,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }
   })();
 
-  context.subscriptions.push(output,
+  context.subscriptions.push(output, rulesEditor,
+    vscode.commands.registerCommand(`${ID}.editRules`, () => rulesEditor.show()),
     vscode.workspace.onDidGrantWorkspaceTrust(() => syncWarmWorker(true)),
     vscode.workspace.onDidSaveTextDocument(doc => onFileActivity(doc.uri)),
     vscode.workspace.onDidChangeTextDocument(event => {
@@ -285,7 +294,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
               return;
             }
             progress.report({ message: '生成提交信息…' });
-            const prompt = buildCommitPrompt(changes);
+            const prompt = buildCommitPrompt(changes, config.commitRules);
             const raw = config.provider === 'qodercli'
               ? await shared.generate(target, prompt, {
                 signal: controller.signal, timeoutMs: config.timeoutMs, keepWarm: config.keepWarm,
@@ -294,8 +303,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
               : await generateWithCursor(target, prompt, config.timeoutMs, controller.signal);
             const destination = currentRepo();
             if (controller.signal.aborted || !destination) return;
-            const message = cleanCommitMessage(raw);
-            if (!message) throw new Error('CLI 未返回有效的中文提交信息。请检查登录状态和模型设置。');
+            const message = cleanCommitMessage(raw, config.commitRules);
+            if (!message) throw new Error('CLI 未返回有效的提交信息。请检查登录状态、模型和提交规则。');
             if (destination.inputBox.value !== initialValue) {
               void vscode.window.showInformationMessage('提交输入框已编辑。', '填入生成结果').then(action => {
                 const selected = currentRepo();

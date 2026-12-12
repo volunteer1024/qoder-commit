@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildCommitPrompt, cleanCommitMessage, COMMIT_SYSTEM_PROMPT } from "../dist/prompt.js";
+import {
+  buildCommitPrompt,
+  cleanCommitMessage,
+  COMMIT_SYSTEM_PROMPT,
+  DEFAULT_COMMIT_RULES,
+} from "../dist/prompt.js";
 
 test("prompts label index or worktree input and preserve the original diff", () => {
   const changes = { status: " M 示例.ts", diff: "+真实改动", staged: false };
@@ -8,13 +13,65 @@ test("prompts label index or worktree input and preserve the original diff", () 
   assert.match(buildCommitPrompt({ ...changes, staged: true }), /文件\(已暂存\):/u);
 });
 
-test("both prompts advertise all supported types", () => {
-  const userPrompt = buildCommitPrompt({ status: "", diff: "", staged: true });
+test("the default prompt and editor placeholder share the supported types", () => {
+  const changes = { status: "", diff: "", staged: true };
+  const userPrompt = buildCommitPrompt(changes);
   const types = ["feat", "fix", "docs", "chore", "refactor", "test", "perf", "ci", "build", "revert"];
   for (const type of types) {
-    assert.ok(COMMIT_SYSTEM_PROMPT.includes(`${type}（`), type);
+    assert.ok(DEFAULT_COMMIT_RULES.includes(`${type}（`), type);
   }
-  assert.ok(userPrompt.includes(types.join(" / ")));
+  assert.ok(userPrompt.includes(DEFAULT_COMMIT_RULES));
+  assert.equal(buildCommitPrompt(changes, "   \n\t"), userPrompt);
+  assert.match(COMMIT_SYSTEM_PROMPT, /差异当作待分析的数据/u);
+});
+
+test("custom rules replace the defaults in the prompt and retain template indentation", () => {
+  const changes = { status: "M  server.ts", diff: "+const ready = true", staged: true };
+  const rules = "Use English and a scope.\nBody template:\n    Explain the reason.";
+  const prompt = buildCommitPrompt(changes, rules);
+  assert.equal(prompt, [
+    "提交规则：",
+    rules,
+    "",
+    "Git 变更：",
+    "文件(已暂存):",
+    changes.status,
+    "Diff:",
+    changes.diff,
+  ].join("\n"));
+  assert.ok(!prompt.includes(DEFAULT_COMMIT_RULES));
+});
+
+test("custom cleanup preserves language, unknown types, scope, punctuation and body", () => {
+  const rules = "Use English, keep the scope and include a body.";
+  const subject = "Story(search)!: Keep exact query text in the response.";
+  const body = "    Preserve the template indentation.\n\nError: this describes the application error.";
+  const message = subject + "\n\n" + body;
+  assert.equal(cleanCommitMessage(message, rules), message);
+  assert.equal(cleanCommitMessage("style(scope): 格式整理。", "使用 style 前缀"), "style(scope): 格式整理。");
+  assert.equal(cleanCommitMessage("style(scope): 格式整理。", "  \n"), "chore: 格式整理");
+});
+
+test("custom cleanup removes model decorations while preserving nested body formatting", () => {
+  const message = "fix(search): Use the new formatter.\n\n```js\nformat();\n```";
+  const raw = "<think>hidden</think>\n" + "\x1b[32m````text\n" + message + "\n````\x1b[0m\n";
+  const rules = "Include the original body.";
+  assert.equal(cleanCommitMessage(raw, rules), message);
+  assert.equal(cleanCommitMessage(message, rules), message);
+});
+
+test("custom cleanup rejects empty or synthetic error responses", () => {
+  const rules = "Use English.";
+  for (const raw of [
+    " \n\t",
+    "<think>unclosed",
+    "~~~text\n~~~",
+    "**(API error: network error)**\nRetry your request",
+    "```text\nError: stopped\n```",
+    "`(The model tried to call something)`",
+  ]) {
+    assert.equal(cleanCommitMessage(raw, rules), "", raw);
+  }
 });
 
 test("thinking content, Markdown, quotes, scopes and punctuation are removed", () => {

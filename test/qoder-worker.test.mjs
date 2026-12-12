@@ -135,6 +135,20 @@ test('warm qoder generation initializes without a prompt and settles on split UT
   });
 });
 
+test('custom rules can use the provider output limit in cold and warm modes', posix, async () => {
+  await fixture({}, async ({ manager, target, history }) => {
+    const customTarget = { ...target, useProviderOutputLimit: true };
+    assert.equal(await manager.generate(customTarget, 'custom', { ...request, keepWarm: false }), 'fix: 单次生成');
+    manager.prewarm(target);
+    assert.equal(await manager.waitWarmReady(target, 6000), true);
+    manager.prewarm(customTarget);
+    assert.equal(await manager.waitWarmReady(customTarget, 6000), true);
+    const starts = (await history()).filter((entry) => entry.type === 'spawn');
+    assert.deepEqual(starts.map((entry) => entry.mode), ['text', 'stream-json', 'stream-json']);
+    assert.deepEqual(starts.map((entry) => entry.args.includes('--max-output-tokens')), [false, true, false]);
+  });
+});
+
 test('one-shot fallback uses text stdin for large prompts and does not retry rejected initialization per click', posix, async () => {
   await fixture({}, async ({ manager, target, history }) => {
     target.model = 'legacy';

@@ -17,6 +17,7 @@ const FAST_SETTINGS = JSON.stringify({
 export interface QoderTarget {
     executable: string;
     model: string;
+    useProviderOutputLimit?: true;
 }
 
 export type QoderWorkerState = 'cold' | 'warming' | 'ready' | 'busy';
@@ -54,8 +55,10 @@ export class StreamInitUnsupportedError extends Error {
     }
 }
 
-const sameTarget = (a: QoderTarget | undefined, b: QoderTarget): boolean =>
-    a?.executable === b.executable && a.model === b.model;
+export function sameTarget(a?: QoderTarget, b?: QoderTarget): boolean {
+    return a?.executable === b?.executable && a?.model === b?.model &&
+        a?.useProviderOutputLimit === b?.useProviderOutputLimit;
+}
 
 function record(value: unknown): Record<string, unknown> | undefined {
     return value && typeof value === 'object' ? value as Record<string, unknown> : undefined;
@@ -119,7 +122,8 @@ function qoderArgs(target: QoderTarget, warm: boolean): string[] {
         ...(target.model ? ['--model', target.model] : []),
         '--tools', '', '--thinking', 'disabled', '--no-session-persistence',
         '--strict-mcp-config', '--setting-sources', 'local', '--settings', FAST_SETTINGS,
-        '--system-prompt', COMMIT_SYSTEM_PROMPT, '--max-output-tokens', '96',
+        '--system-prompt', COMMIT_SYSTEM_PROMPT,
+        ...(target.useProviderOutputLimit ? [] : ['--max-output-tokens', '96']),
     ];
 }
 

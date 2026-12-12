@@ -2,7 +2,7 @@
   "name": "ai-commit-cli",
   "displayName": "Qoder Commit",
   "description": "Generate Chinese Git commit messages using a local Qoder or Cursor Agent CLI.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "publisher": "ai-commit-cli",
   "license": "MIT",
   "repository": {
@@ -26,13 +26,17 @@
     },
     "virtualWorkspaces": false
   },
-  "activationEvents": ["onStartupFinished", "onCommand:aiCommitCli.generate"],
+  "activationEvents": ["onStartupFinished", "onCommand:aiCommitCli.generate", "onCommand:aiCommitCli.editRules"],
   "contributes": {
     "commands": [
       {
         "command": "aiCommitCli.generate",
         "title": "Generate Commit Message (Qoder Commit)",
         "icon": "$(sparkle)"
+      },
+      {
+        "command": "aiCommitCli.editRules",
+        "title": "Edit Commit Rules (Qoder Commit)"
       }
     ],
     "menus": {
@@ -59,6 +63,13 @@
           "default": "",
           "scope": "machine",
           "description": "Model identifier. Leave empty to use the selected provider's default."
+        },
+        "aiCommitCli.commitRules": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "editPresentation": "multilineText",
+          "description": "Custom instructions for commit messages, including language and format. Clear this setting to use Qoder Commit’s built-in rules."
         },
         "aiCommitCli.keepWarm": {
           "type": "boolean",
@@ -100,7 +111,7 @@
   "scripts": {
     "compile": "tsc -p tsconfig.json",
     "test": "npm run compile && node --test --test-concurrency=1 test/*.test.mjs",
-    "package": "npm run compile && npx --yes @vscode/vsce@4.1.1 package --no-dependencies --allow-missing-repository --out qoder-commit-0.6.0.vsix"
+    "package": "npm run compile && npx --yes @vscode/vsce@4.1.1 package --no-dependencies --allow-missing-repository --out qoder-commit-0.7.0.vsix"
   },
   "devDependencies": {
     "@types/node": "18.19.130",

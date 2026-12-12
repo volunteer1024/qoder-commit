@@ -1,16 +1,26 @@
 # Qoder Commit
 
-在 VS Code、VSCodium 或 Cursor 的源代码管理面板中，用已登录的 Qoder CLI 或 Cursor Agent CLI 生成一行中文 Git 提交信息。扩展会把结果填入所选仓库的提交输入框，由你确认并提交。
+在 VS Code、VSCodium 或 Cursor 的源代码管理面板中，用已登录的 Qoder CLI 或 Cursor Agent CLI 生成 Git 提交信息，默认使用一行中文。扩展会把结果填入所选仓库的提交输入框，由你确认并提交。
 
 ## 安装和使用
 
-1. 从 [GitHub Releases](https://github.com/volunteer1024/qoder-commit/releases) 下载 `qoder-commit-0.6.0.vsix`。在编辑器扩展面板选择 **Install from VSIX…** 安装。
+1. 从 [GitHub Releases](https://github.com/volunteer1024/qoder-commit/releases) 下载 `qoder-commit-0.7.0.vsix`。在编辑器扩展面板选择 **Install from VSIX…** 安装。
 2. 在运行 Git 的机器上安装并登录 Qoder CLI（`qoder` 或 `qodercli`），也可以使用已登录的 `cursor-agent`。在设置中切换 provider 或指定可执行文件的绝对路径。
 3. 打开 Git 仓库并点击源代码管理面板标题右侧的 ✨，或者运行命令 **Generate Commit Message (Qoder Commit)**。检查生成的 `feat: 添加搜索筛选` 一类结果，再提交。
 
 已暂存时只采集暂存改动。待提交内容包括文件名和受长度限制的 diff，会作为提示词交给所选 CLI。使用远程工作区时，Git 和 CLI 由远程扩展宿主执行。
 
-## 提交类型
+## 自定义提交规则
+
+在命令面板运行 **Edit Commit Rules (Qoder Commit)**。编辑框为空时会以占位文本显示默认规则，生成时也会按默认规则处理。填写并保存自定义规则后，同一编辑器的其他仓库也会使用它。清空并保存即可恢复默认。
+
+例如，可以输入：
+
+> 用英文生成提交信息。标题使用 `<type>(<scope>): <subject>`，最多 72 个字符。标题后空一行，用正文概括关键改动。
+
+也可以直接编辑用户设置中的 `aiCommitCli.commitRules`。
+
+## 默认提交类型
 
 扩展会按主要改动选择前缀，生成形如 `type: 中文描述` 的提交信息。
 
@@ -33,6 +43,7 @@
 | --- | --- | --- |
 | `aiCommitCli.provider` | `qodercli` | 可换成 `cursor-agent` |
 | `aiCommitCli.model` | 空 | Qoder 默认用 `efficient`，Cursor 默认用 `gpt-5.4-nano-none`。可以填写当前账号可用的模型 |
+| `aiCommitCli.commitRules` | 空 | 自定义提交信息的语言、格式等规则。留空使用默认规则 |
 | `aiCommitCli.keepWarm` | `true` | 在同一机器的编辑器窗口间共享一个 Qoder 热备进程。关闭后可按需启动 Qoder |
 | `aiCommitCli.qoderCliPath` | 空 | 手动指定 `qoder` 或 `qodercli` 的绝对路径 |
 | `aiCommitCli.cursorAgentPath` | 空 | 手动指定 `cursor-agent` 的绝对路径 |
